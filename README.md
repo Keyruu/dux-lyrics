@@ -70,13 +70,16 @@ curl -s localhost:8787/healthz
 curl -s 'localhost:8787/get?track_name=99%20Luftballons&artist_name=Nena&duration=229'
 ```
 
-| Flag | Default | |
-| --- | --- | --- |
-| `-addr` | `127.0.0.1:8787` | listen address; keep loopback unless it sits on a private network |
-| `-cache-dir` | `~/.cache/music-assistant-dux-lyrics` | lyrics cache, the only writable path it needs |
-| `-providers` | all six, in dux order | comma-separated allowlist, validated at startup |
-| `-max-concurrent` | `8` | concurrent lookups; beyond it the caller gets `429` |
-| `-token` / `DUX_LYRICS_TOKEN` | empty | require `Authorization: Bearer <token>`; needed only when other hosts can reach it |
+Every setting has an environment variable and a flag; **a flag wins over the
+environment**, which is what containers need and one-off runs find convenient.
+
+| Flag | Environment | Default | |
+| --- | --- | --- | --- |
+| `-addr` | `DUX_LYRICS_ADDR` | `127.0.0.1:8787` | listen address; keep loopback unless it sits on a private network |
+| `-cache-dir` | `DUX_LYRICS_CACHE_DIR` | `~/.cache/dux-lyrics` | lyrics cache, the only writable path it needs |
+| `-providers` | `DUX_LYRICS_PROVIDERS` | all six, in dux order | comma-separated allowlist, validated at startup |
+| `-max-concurrent` | `DUX_LYRICS_MAX_CONCURRENT` | `8` | concurrent lookups; beyond it the caller gets `429` |
+| `-token` | `DUX_LYRICS_TOKEN` | empty | require `Authorization: Bearer <token>`; needed only when other hosts can reach it |
 
 ## Nix
 
@@ -95,21 +98,22 @@ nix flake check                # builds the package with its tests
 nix fmt
 ```
 
-The image sets the entrypoint to `dux-lyrics` and its args to
-`-addr 127.0.0.1:8787 -cache-dir /data`, so a compose `command:` only needs to override
-flags. It runs as `nobody`, ships CA certificates and writes only `/data`.
+The image sets the entrypoint to `dux-lyrics` and configures itself through
+environment, so no arguments are needed: `DUX_LYRICS_ADDR=127.0.0.1:8787` and
+`DUX_LYRICS_CACHE_DIR=/data`. It runs as `nobody`, ships CA certificates and writes
+only `/data`.
 
 Loopback is deliberate: with `network_mode: host` a container binds the *host's*
 interfaces, so `0.0.0.0` would mean "every interface on this machine". Bridge users
-override it, and publish the port on the host's loopback:
+switch the bind address and publish on the host's loopback:
 
 ```sh
 docker run --rm -p 127.0.0.1:8787:8787 -v dux-lyrics-cache:/data \
-  dux-lyrics:local -addr 0.0.0.0:8787 -cache-dir /data
+  -e DUX_LYRICS_ADDR=0.0.0.0:8787 dux-lyrics:local
 ```
 
-Binding all interfaces without `-token` logs a warning at startup — anyone who can
-reach the port can then query lyrics.
+Binding all interfaces without `DUX_LYRICS_TOKEN` also logs a warning at startup —
+anyone who can reach the port can then query lyrics.
 
 The `dux-go` module pin lives in `go.mod` and is vendored under `vendor/`; bump it with
 `go get github.com/duxlabs-dev/dux-go@<version> && go mod vendor`.

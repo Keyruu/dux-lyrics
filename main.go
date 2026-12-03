@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -37,11 +38,13 @@ var knownProviders = []lyrics.Provider{
 }
 
 func main() {
-	addr := flag.String("addr", "127.0.0.1:8787", "listen address; keep it on loopback unless the helper sits on a private network")
-	cacheDir := flag.String("cache-dir", defaultCacheDir(), "persistent dux lyrics cache directory")
-	providers := flag.String("providers", providerList(lyrics.DefaultProviders()), "enabled provider ids, comma separated, in priority order")
+	// Every setting can come from the environment, which is how a container is
+	// configured; a flag still wins over the environment for one-off runs.
+	addr := flag.String("addr", envOr("DUX_LYRICS_ADDR", "127.0.0.1:8787"), "listen address (env DUX_LYRICS_ADDR); keep it on loopback unless the helper sits on a private network")
+	cacheDir := flag.String("cache-dir", envOr("DUX_LYRICS_CACHE_DIR", defaultCacheDir()), "persistent dux lyrics cache directory (env DUX_LYRICS_CACHE_DIR)")
+	providers := flag.String("providers", envOr("DUX_LYRICS_PROVIDERS", providerList(lyrics.DefaultProviders())), "enabled provider ids, comma separated, in priority order (env DUX_LYRICS_PROVIDERS)")
 	token := flag.String("token", os.Getenv("DUX_LYRICS_TOKEN"), "require this bearer token (env DUX_LYRICS_TOKEN); needed when other hosts can reach the helper")
-	maxConcurrent := flag.Int("max-concurrent", 8, "maximum concurrent lookups")
+	maxConcurrent := flag.Int("max-concurrent", envIntOr("DUX_LYRICS_MAX_CONCURRENT", 8), "maximum concurrent lookups (env DUX_LYRICS_MAX_CONCURRENT)")
 	flag.Parse()
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -93,6 +96,22 @@ func main() {
 		logger.Error("server failed", "error", err)
 		os.Exit(1)
 	}
+}
+
+// envOr returns the environment value for key, or fallback when it is unset or blank.
+func envOr(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
+	}
+	return fallback
+}
+
+// envIntOr is envOr for integers; an unparsable value falls back to the default.
+func envIntOr(key string, fallback int) int {
+	if value, err := strconv.Atoi(envOr(key, "")); err == nil {
+		return value
+	}
+	return fallback
 }
 
 // isWildcardAddress reports whether the listen address accepts connections from

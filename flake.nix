@@ -60,17 +60,16 @@
             '';
             config = {
               Entrypoint = [ "/bin/dux-lyrics" ];
-              # loopback by default: with host networking a container binds the host's
-              # interfaces, not its own. Bridge users override with
-              # `command: [ "-addr" "0.0.0.0:8787" "-cache-dir" "/data" ]`.
-              Cmd = [
-                "-addr"
-                "127.0.0.1:8787"
-                "-cache-dir"
-                "/data"
-              ];
               User = "65534:65534"; # nobody; nothing needs root, 8787 is unprivileged
-              Env = [ "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt" ];
+              # Configured by environment (a flag still wins): bridge users set
+              # DUX_LYRICS_ADDR=0.0.0.0:8787 and publish the port on host loopback.
+              # Loopback is the default because with host networking a container
+              # binds the host's interfaces, not its own.
+              Env = [
+                "DUX_LYRICS_ADDR=127.0.0.1:8787"
+                "DUX_LYRICS_CACHE_DIR=/data"
+                "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
+              ];
               ExposedPorts."8787/tcp" = { };
               Volumes."/data" = { };
               Labels = {

@@ -314,3 +314,27 @@ func TestIsWildcardAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvironmentDefaults(t *testing.T) {
+	t.Setenv("DUX_LYRICS_ADDR", "10.0.0.5:9999")
+	t.Setenv("DUX_LYRICS_CACHE_DIR", "/tmp/dux-env-cache")
+	t.Setenv("DUX_LYRICS_PROVIDERS", "lrclib,unison")
+	t.Setenv("DUX_LYRICS_MAX_CONCURRENT", "3")
+	t.Setenv("DUX_LYRICS_EMPTY", "  ")
+
+	if got := envOr("DUX_LYRICS_ADDR", "127.0.0.1:8787"); got != "10.0.0.5:9999" {
+		t.Fatalf("addr = %q", got)
+	}
+	if got := envOr("DUX_LYRICS_CACHE_DIR", "fallback"); got != "/tmp/dux-env-cache" {
+		t.Fatalf("cache dir = %q", got)
+	}
+	if got := envOr("DUX_LYRICS_EMPTY", "fallback"); got != "fallback" {
+		t.Fatalf("blank env must fall back, got %q", got)
+	}
+	if got := envIntOr("DUX_LYRICS_MAX_CONCURRENT", 8); got != 3 {
+		t.Fatalf("max concurrent = %d", got)
+	}
+	if got := envIntOr("DUX_LYRICS_MAX_CONCURRENT_UNSET", 8); got != 8 {
+		t.Fatalf("unset max concurrent = %d", got)
+	}
+}
