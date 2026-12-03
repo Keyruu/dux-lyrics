@@ -78,15 +78,30 @@ curl -s 'localhost:8787/get?track_name=99%20Luftballons&artist_name=Nena&duratio
 | `-max-concurrent` | `8` | concurrent lookups; beyond it the caller gets `429` |
 | `-token` / `DUX_LYRICS_TOKEN` | empty | require `Authorization: Bearer <token>`; needed only when other hosts can reach it |
 
-Docker (dependencies are vendored, so the build needs no module proxy):
+## Nix
+
+`flake.nix` provides the package, the container image and the checks. Dependencies are
+vendored, so neither the Go build nor the image needs a module proxy.
 
 ```sh
-docker build -t dux-lyrics .
-docker run --rm -p 127.0.0.1:8787:8787 -v dux-lyrics-cache:/data dux-lyrics
+nix build .#default            # ./result/bin/dux-lyrics
+nix run .                      # loopback:8787, cache in the user cache dir
+nix build .#docker             # result is a docker-archive
+docker load < result           # → dux-lyrics:local
+docker run --rm -p 127.0.0.1:8787:8787 -v dux-lyrics-cache:/data dux-lyrics:local
+
+nix develop                    # go, gopls, gotools
+nix flake check                # builds the package with its tests
+nix fmt
 ```
 
-The image runs as `nonroot` on distroless, writes only `/data`, and listens on
-`0.0.0.0:8787` inside the container.
+The image sets the entrypoint to `dux-lyrics` and its args to
+`-addr 0.0.0.0:8787 -cache-dir /data`, so a compose `command:` only needs to override
+flags. It runs as `nobody`, ships CA certificates, writes only `/data` and listens on
+`8787`.
+
+The `dux-go` module pin lives in `go.mod` and is vendored under `vendor/`; bump it with
+`go get github.com/duxlabs-dev/dux-go@<version> && go mod vendor`.
 
 ## Behaviour worth knowing
 
