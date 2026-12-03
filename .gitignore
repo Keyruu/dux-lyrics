@@ -2,3 +2,5 @@
 result
 result-*
 *.test
+# generated locally; commit a lock made from the github: input instead
+flake.lock
