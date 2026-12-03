@@ -1,0 +1,115 @@
+# dux-lyrics
+
+A small self-hosted **lyrics API that speaks the [LRCLIB](https://lrclib.net) contract**,
+backed by [`dux-go/lyrics`](https://github.com/duxlabs-dev/dux-go): one long-lived
+process that combines BetterLyrics, Unison, LyricsPlus, KuGou, LRCLIB and YouTube
+Music behind one endpoint, with caching, request deduplication and provider rate
+limits from the library.
+
+Point any LRCLIB client at it — for Music Assistant that is the LRCLIB metadata
+provider's API URL — and tracks that a single source misses get looked up in six.
+
+```text
+client ── GET /get ──► dux-lyrics ──► BetterLyrics · Unison · LyricsPlus
+                                      KuGou · LRCLIB · YouTube Music
+                         │
+                         └── persistent cache, singleflight, rate limits
+```
+
+Unofficial. Not affiliated with LRCLIB, the dux-go authors or any listed source.
+MIT-licensed engine, lyrics are not: see [Limits](#limits).
+
+## API
+
+| Route | |
+| --- | --- |
+| `GET /get` | LRCLIB-compatible lookup |
+| `GET /healthz` | liveness, `{"status":"ok"}` |
+
+Query parameters:
+
+| Parameter | |
+| --- | --- |
+| `track_name`, `artist_name` | required |
+| `album_name`, `duration` (seconds) | optional, improve matching |
+| anything else | ignored, so existing LRCLIB clients keep working |
+
+| Response | Meaning |
+| --- | --- |
+| `200` `{trackName, artistName, albumName, duration, instrumental, plainLyrics, syncedLyrics}` | lyrics found, at least one of `syncedLyrics`/`plainLyrics` set, or `instrumental` |
+| `404` | no source has lyrics for this track — a definite miss |
+| `400` | unusable metadata |
+| `429` | concurrency cap or upstream rate limit — retryable |
+| `503` | upstream failure or timeout — retryable, never cached as a miss |
+
+`syncedLyrics` is ordinary line-synchronized LRC (`[mm:ss.xx]text`). dux-go's word
+timing is dropped on purpose: the contract and most clients are line based.
+
+### Attribution
+
+The LRCLIB contract has no field for the source credit, so the helper appends it as
+the **last lyric line**, sharing the last line's timestamp:
+
+```lrc
+[03:37.24]Denk' an dich und lass' ihn fliegen
+[03:37.24]Lyrics from Unison
+```
+
+Unison requires that wording; other sources fall back to `Lyrics from <name>`. A
+renderer will highlight and scroll it like a lyric — that is the trade for
+attribution without a schema change. Do not remove it if you redistribute results.
+
+## Run
+
+```sh
+CGO_ENABLED=0 go test ./...
+CGO_ENABLED=0 go build -mod=vendor -o dux-lyrics .
+./dux-lyrics -addr 127.0.0.1:8787 -cache-dir ~/.cache/dux-lyrics
+
+curl -s localhost:8787/healthz
+curl -s 'localhost:8787/get?track_name=99%20Luftballons&artist_name=Nena&duration=229'
+```
+
+| Flag | Default | |
+| --- | --- | --- |
+| `-addr` | `127.0.0.1:8787` | listen address; keep loopback unless it sits on a private network |
+| `-cache-dir` | `~/.cache/music-assistant-dux-lyrics` | lyrics cache, the only writable path it needs |
+| `-providers` | all six, in dux order | comma-separated allowlist, validated at startup |
+| `-max-concurrent` | `8` | concurrent lookups; beyond it the caller gets `429` |
+| `-token` / `DUX_LYRICS_TOKEN` | empty | require `Authorization: Bearer <token>`; needed only when other hosts can reach it |
+
+Docker (dependencies are vendored, so the build needs no module proxy):
+
+```sh
+docker build -t dux-lyrics .
+docker run --rm -p 127.0.0.1:8787:8787 -v dux-lyrics-cache:/data dux-lyrics
+```
+
+The image runs as `nonroot` on distroless, writes only `/data`, and listens on
+`0.0.0.0:8787` inside the container.
+
+## Behaviour worth knowing
+
+* **One client, one cache.** A single `lyrics.Client` per process gives the caching,
+  `singleflight` dedup and per-provider token buckets (burst 10, 1 per 2 s). A shared
+  `-cache-dir` survives restarts; positives stay until pruned (90 days), misses for
+  14 days.
+* **No untrusted inputs.** The API takes metadata only: no provider URLs, no commands,
+  no local file paths, so a caller cannot steer the helper at an arbitrary endpoint.
+  Providers are fixed at startup.
+* **Miss vs outage.** A definite miss is `404` and may be cached by clients; an
+  upstream failure or timeout is `503` and must never be cached as "no lyrics".
+* **Bounded.** Body/field sizes, `duration`, concurrency and a 20 s lookup ceiling
+  (dux itself gives up after 12 s) are all capped.
+
+## Limits
+
+* Line-synchronized lyrics only; word timing from BetterLyrics/Unison/LyricsPlus/KuGou
+  is discarded.
+* Matching is metadata-based (title/artist/album/duration ±8 s), so live, remastered or
+  edited cuts can still get the wrong timeline.
+* The sources are third-party, unauthenticated services whose availability, formats and
+  terms can change. Keep the attribution, do not redistribute lyrics, and treat this as
+  a private installation — the MIT license covers this code, not the lyrics.
+* Linux is the baseline: dux-go's command-provider code is Unix specific, so native
+  Windows builds are untested.

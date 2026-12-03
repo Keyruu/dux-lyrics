@@ -1,0 +1,9 @@
+# github.com/duxlabs-dev/dux-go v1.6.3-0.20261202211837-7e490b384678
+## explicit; go 1.27
+github.com/duxlabs-dev/dux-go/lyrics
+# golang.org/x/sync v0.23.0
+## explicit; go 1.26.0
+golang.org/x/sync/singleflight
+# gopkg.in/yaml.v3 v3.0.1
+## explicit
+gopkg.in/yaml.v3
