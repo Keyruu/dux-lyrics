@@ -59,10 +59,13 @@
               chmod 0777 data
             '';
             config = {
+              Entrypoint = [ "/bin/dux-lyrics" ];
+              # loopback by default: with host networking a container binds the host's
+              # interfaces, not its own. Bridge users override with
+              # `command: [ "-addr" "0.0.0.0:8787" "-cache-dir" "/data" ]`.
               Cmd = [
-                "/bin/dux-lyrics"
                 "-addr"
-                "0.0.0.0:8787"
+                "127.0.0.1:8787"
                 "-cache-dir"
                 "/data"
               ];
