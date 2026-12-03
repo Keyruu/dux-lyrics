@@ -43,10 +43,8 @@
           dux-lyrics = mkDuxLyrics pkgs;
         in
         {
-          inherit dux-lyrics;
           default = dux-lyrics;
 
-          # docker load < result  →  dux-lyrics:local
           docker = pkgs.dockerTools.buildLayeredImage {
             name = "dux-lyrics";
             tag = "local";

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"flag"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -81,11 +82,27 @@ func main() {
 		_ = httpServer.Shutdown(shutdownCtx)
 	}()
 
+	if isWildcardAddress(*addr) && *token == "" {
+		logger.Warn(
+			"listening on all interfaces without -token: anyone who can reach this port can query lyrics",
+			"addr", *addr,
+		)
+	}
 	logger.Info("listening", "addr", *addr, "cache_dir", *cacheDir, "providers", providerList(enabled), "auth", *token != "")
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Error("server failed", "error", err)
 		os.Exit(1)
 	}
+}
+
+// isWildcardAddress reports whether the listen address accepts connections from
+// every interface, which is only safe on a private network or with a token.
+func isWildcardAddress(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	return host == "" || host == "0.0.0.0" || host == "::"
 }
 
 func pruneDaily(ctx context.Context, client *lyrics.Client, logger *slog.Logger) {

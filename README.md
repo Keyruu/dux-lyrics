@@ -96,9 +96,20 @@ nix fmt
 ```
 
 The image sets the entrypoint to `dux-lyrics` and its args to
-`-addr 0.0.0.0:8787 -cache-dir /data`, so a compose `command:` only needs to override
-flags. It runs as `nobody`, ships CA certificates, writes only `/data` and listens on
-`8787`.
+`-addr 127.0.0.1:8787 -cache-dir /data`, so a compose `command:` only needs to override
+flags. It runs as `nobody`, ships CA certificates and writes only `/data`.
+
+Loopback is deliberate: with `network_mode: host` a container binds the *host's*
+interfaces, so `0.0.0.0` would mean "every interface on this machine". Bridge users
+override it, and publish the port on the host's loopback:
+
+```sh
+docker run --rm -p 127.0.0.1:8787:8787 -v dux-lyrics-cache:/data \
+  dux-lyrics:local -addr 0.0.0.0:8787 -cache-dir /data
+```
+
+Binding all interfaces without `-token` logs a warning at startup — anyone who can
+reach the port can then query lyrics.
 
 The `dux-go` module pin lives in `go.mod` and is vendored under `vendor/`; bump it with
 `go get github.com/duxlabs-dev/dux-go@<version> && go mod vendor`.

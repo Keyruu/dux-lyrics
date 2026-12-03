@@ -299,3 +299,18 @@ func slicesContains(providers []lyrics.Provider, want lyrics.Provider) bool {
 	}
 	return false
 }
+
+func TestIsWildcardAddress(t *testing.T) {
+	wildcard := []string{"0.0.0.0:8787", "[::]:8787", ":8787", "0.0.0.0:0"}
+	for _, addr := range wildcard {
+		if !isWildcardAddress(addr) {
+			t.Fatalf("%q must count as all interfaces", addr)
+		}
+	}
+	loopback := []string{"127.0.0.1:8787", "[::1]:8787", "docker0:8787", "nonsense"}
+	for _, addr := range loopback {
+		if isWildcardAddress(addr) {
+			t.Fatalf("%q must not count as all interfaces", addr)
+		}
+	}
+}
