@@ -136,5 +136,5 @@ func defaultCacheDir() string {
 	if err != nil {
 		base = os.TempDir()
 	}
-	return filepath.Join(base, "music-assistant-dux-lyrics")
+	return filepath.Join(base, "dux-lyrics")
 }
