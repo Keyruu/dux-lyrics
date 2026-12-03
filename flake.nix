@@ -43,6 +43,7 @@
           dux-lyrics = mkDuxLyrics pkgs;
         in
         {
+          inherit dux-lyrics;
           default = dux-lyrics;
 
           docker = pkgs.dockerTools.buildLayeredImage {
@@ -85,7 +86,7 @@
 
       checks = forAllSystems (pkgs: {
         # buildGoModule runs the package's own tests in its check phase
-        default = self.packages.${pkgs.stdenv.hostPlatform.system}.dux-lyrics;
+        default = self.packages.${pkgs.stdenv.hostPlatform.system}."dux-lyrics";
       });
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt-rfc-style);
